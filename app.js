@@ -57,32 +57,85 @@ pdfInput.addEventListener("change", async (e) => {
     }
 
     // Filtrar líneas que parezcan registros (ej. inician con 6 dígitos de N° Alta y fecha dd/mm/aa)
-    const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2})\s+(\S+)\s+(\d+)\s+(.*)$/;
+   const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2})\s+(\S+)\s+(\d+)\s+(.*)$/;
 
-    for (const linea of lineasTexto) {
-      const match = linea.match(regexRegistro);
-      if (match) {
-        const [, nAlta, fecha, tipoDoc, nDoc, resto] = match;
-        // Aquí podrás ajustar el parseo exacto según cómo salgan tus columnas en el PDF
-        registrosExtraidos.push({
-          "N° ALTA": nAlta,
-          "Fecha": fecha,
-          "Tipo Doc.": tipoDoc,
-          "N° Doc.": nDoc,
-          "Año SIAF": "",
-          "N° SIAF": "",
-          "NSG": "",
-          "DESCRIPCIÓN": resto,
-          "Serie": "",
-          "Marca": "",
-          "Modelo": "",
-          "Motor": "",
-          "CAUSAL": "",
-          "PRECIO": "",
-          "Gran Unidad": ""
-        });
-      }
+for (const linea of lineasTexto) {
+  const match = linea.match(regexRegistro);
+  if (match) {
+    const [, nAlta, fecha, tipoDoc, nDoc, resto] = match;
+    const parsed = parsearRestoFila(resto);
+
+    registrosExtraidos.push({
+      "N° ALTA": nAlta,
+      "Fecha": fecha,
+      "Tipo Doc.": tipoDoc,
+      "N° Doc.": nDoc,
+      "Año SIAF": "",
+      "N° SIAF": "",
+      "NSG": parsed.nsg,
+      "DESCRIPCIÓN": parsed.descripcion,
+      "Serie": parsed.serie,
+      "Marca": parsed.marca,
+      "Modelo": parsed.modelo,
+      "Motor": parsed.motor,
+      "CAUSAL": parsed.causal,
+      "PRECIO": parsed.precio,
+      "Gran Unidad": parsed.granUnidad
+    });
+  }
+}
+
+function parsearRestoFila(texto) {
+  let restante = texto.trim();
+
+  // 1. Extraer NSG (código con guiones al inicio, ej. 7010-10-010-0322-00016)
+  let nsg = "";
+  const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s+(.*)$/);
+  if (matchNsg) {
+    nsg = matchNsg[1];
+    restante = matchNsg[2].trim();
+  }
+
+  // 2. Extraer PRECIO y GRAN UNIDAD al final (ej. 3,686.04 0790 - COSALE)
+  let precio = "";
+  let granUnidad = "";
+  const matchFinal = restante.match(/([\d,]+\.\d{2})\s+(.+)$/);
+  if (matchFinal) {
+    precio = matchFinal[1];
+    granUnidad = matchFinal[2].trim();
+    restante = restante.slice(0, matchFinal.index).trim();
+  }
+
+  // 3. Extraer CAUSAL conocida si aparece antes del precio
+  let causal = "";
+  const causalesConocidas = [
+    "Aceptación de Donación",
+    "Adquisición",
+    "Reposición",
+    "Transferencia",
+    "Alta"
+  ];
+  for (const c of causalesConocidas) {
+    const idx = restante.toLowerCase().lastIndexOf(c.toLowerCase());
+    if (idx !== -1) {
+      causal = restante.slice(idx, idx + c.length).trim();
+      restante = restante.slice(0, idx).trim();
+      break;
     }
+  }
+
+  return {
+    nsg,
+    descripcion: restante,
+    serie: "",
+    marca: "",
+    modelo: "",
+    motor: "",
+    causal,
+    precio,
+    granUnidad
+  };
+}
 
     renderizarTabla(registrosExtraidos);
     statusEl.textContent = `Se encontraron ${registrosExtraidos.length} registros.`;
