@@ -1,288 +1,53 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Acumulador de Registros D100</title>
-  <!-- Librería PDF.js -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF a Tabla y Excel - Control Patrimonial</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- PDF.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <style>
-    body {
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      max-width: 1150px;
-      margin: 30px auto;
-      padding: 20px;
-      background-color: #f4f7f6;
-      color: #333;
-    }
-    h1 {
-      color: #0056b3;
-      text-align: center;
-      margin-bottom: 5px;
-    }
-    p.subtitle {
-      text-align: center;
-      color: #666;
-      margin-bottom: 25px;
-    }
-    .upload-box {
-      background: white;
-      padding: 30px;
-      border-radius: 8px;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.08);
-      text-align: center;
-      margin-bottom: 20px;
-    }
-    input[type="file"] {
-      padding: 10px;
-      border: 1px dashed #0056b3;
-      border-radius: 4px;
-      background: #f8fafd;
-      cursor: pointer;
-    }
-    .controls {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: white;
-      padding: 15px 20px;
-      border-radius: 8px 8px 0 0;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
-      border-bottom: 2px solid #0056b3;
-    }
-    .badge {
-      background: #e1f0ff;
-      color: #0056b3;
-      padding: 5px 12px;
-      border-radius: 4px;
-      font-weight: bold;
-      font-size: 14px;
-    }
-    .btn {
-      color: white;
-      border: none;
-      padding: 8px 16px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-weight: bold;
-      margin-left: 8px;
-    }
-    .btn-export {
-      background-color: #28a745;
-    }
-    .btn-export:hover {
-      background-color: #218838;
-    }
-    .btn-clear {
-      background-color: #dc3545;
-    }
-    .btn-clear:hover {
-      background-color: #c82333;
-    }
-    .table-container {
-      background: white;
-      padding: 20px;
-      border-radius: 0 0 8px 8px;
-      box-shadow: 0 2px 5px rgba(0,0,0,0.08);
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-    th, td {
-      border: 1px solid #ddd;
-      padding: 8px 10px;
-      text-align: left;
-    }
-    th {
-      background-color: #0056b3;
-      color: white;
-    }
-    tr:nth-child(even) {
-      background-color: #f9f9f9;
-    }
-  </style>
+  <!-- SheetJS (Excel) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
+  <main class="container">
+    <h1>Convertidor de PDF a Tabla y Excel</h1>
+    <p>Sube tu archivo PDF para extraer los registros y exportarlos a Excel.</p>
 
-  <h1>Extractor de Registros - D100</h1>
-  <p class="subtitle">Sube tus archivos PDF consecutivamente para acumular la información</p>
-
-  <div class="upload-box">
-    <p>Selecciona un archivo PDF para agregar registros a la tabla:</p>
-    <input type="file" id="fileInput" accept="application/pdf" multiple />
-  </div>
-
-  <div class="controls">
-    <div>
-      <span>Total acumulado: <strong id="totalCount" class="badge">0 registros</strong></span>
+    <div class="controls">
+      <input type="file" id="pdfInput" accept="application/pdf" />
+      <button id="btnExport" disabled>Descargar Excel (.xlsx)</button>
     </div>
-    <div>
-      <button class="btn btn-export" onclick="exportCSV()">Exportar Todo a Excel</button>
-      <button class="btn btn-clear" onclick="clearAllData()">Limpiar Tabla</button>
+
+    <p id="status">Esperando archivo PDF...</p>
+
+    <div class="table-wrapper">
+      <table id="resultTable">
+        <thead>
+          <tr>
+            <th>N° ALTA</th>
+            <th>Fecha</th>
+            <th>Tipo Doc.</th>
+            <th>N° Doc.</th>
+            <th>Año SIAF</th>
+            <th>N° SIAF</th>
+            <th>NSG</th>
+            <th>DESCRIPCIÓN</th>
+            <th>Serie</th>
+            <th>Marca</th>
+            <th>Modelo</th>
+            <th>Motor</th>
+            <th>CAUSAL</th>
+            <th>PRECIO</th>
+            <th>Gran Unidad</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
     </div>
-  </div>
+  </main>
 
-  <div class="table-container">
-    <table>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Formato D100 N°</th>
-          <th>Tipo</th>
-          <th>Número de Formato</th>
-          <th>Fecha</th>
-          <th>DNI</th>
-          <th>Apellidos y Nombres</th>
-        </tr>
-      </thead>
-      <tbody id="tableBody">
-        <tr id="emptyRow">
-          <td colspan="7" style="text-align: center; color: #888; padding: 20px;">
-            <em>No hay registros acumulados. Suba un archivo PDF para comenzar.</em>
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <script>
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-    // Lista global donde se acumulan los registros
-    let allAccumulatedRecords = [];
-
-    document.getElementById('fileInput').addEventListener('change', async function(e) {
-      const files = e.target.files;
-      if (!files.length) return;
-
-      for (const file of files) {
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        let fullText = '';
-
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const textContent = await page.getTextContent();
-          let pageText = textContent.items.map(item => item.str).join(' ');
-          fullText += pageText + ' \n ';
-        }
-
-        const newRecords = parsePDF(fullText);
-        // Acumular los nuevos registros al final del arreglo existente
-        allAccumulatedRecords = allAccumulatedRecords.concat(newRecords);
-      }
-
-      renderTable();
-      this.value = ''; // Permite cargar más archivos sin recargar la página
-    });
-
-    function parsePDF(text) {
-      // 1. Extraer Formato D100 N°
-      const d100Match = text.match(/Número de Formato D100\s*:\s*(\d+)/i) || 
-                        text.match(/FORMATO D100 Nro\.\s*:\s*(\d+)/i);
-      const d100Number = d100Match ? d100Match[1] : 'No identificado';
-
-      // 2. Aislar anexo de registros
-      let cleanedText = text;
-      const inicioTabla = text.search(/ANEXO DEL FORMATO D100|RELACIÓN DE FORMATOS/i);
-      if (inicioTabla !== -1) {
-        cleanedText = text.substring(inicioTabla);
-      }
-
-      // 3. Separar bloques por FSU o S100
-      const textWithMarkers = cleanedText.replace(/\b(FSU|S100)\b(?=\s+\d{7,8})/g, '|||$1');
-      const blocks = textWithMarkers.split('|||').filter(b => b.trim().startsWith('FSU') || b.trim().startsWith('S100'));
-
-      const records = [];
-
-      blocks.forEach(block => {
-        const singleLineBlock = block.replace(/\s+/g, ' ').trim();
-        const regexBlock = /^(FSU|S100)\s+\d+\s+(\d+)\s+(\d{2}-\d{2}-\d{4})\s+([0-9A-Z]+)\s*-\s*(.+)$/i;
-        const match = singleLineBlock.match(regexBlock);
-
-        if (match) {
-          let tipo = match[1].toUpperCase();
-          let numFormato = match[2];
-          let fecha = match[3];
-          let dni = match[4];
-          let nombresRaw = match[5];
-
-          let nombres = nombresRaw.split(/(Sub Total|Total|Pagina|Ubigeo|RELACIÓN DE FORMATOS)/i)[0].trim();
-
-          records.push({
-            d100: d100Number,
-            tipo: tipo,
-            numFormato: numFormato,
-            fecha: fecha,
-            dni: dni,
-            nombres: nombres
-          });
-        }
-      });
-
-      return records;
-    }
-
-    function renderTable() {
-      const tableBody = document.getElementById('tableBody');
-      const totalCount = document.getElementById('totalCount');
-
-      if (allAccumulatedRecords.length === 0) {
-        tableBody.innerHTML = `
-          <tr id="emptyRow">
-            <td colspan="7" style="text-align: center; color: #888; padding: 20px;">
-              <em>No hay registros acumulados. Suba un archivo PDF para comenzar.</em>
-            </td>
-          </tr>`;
-        totalCount.innerText = '0 registros';
-        return;
-      }
-
-      tableBody.innerHTML = allAccumulatedRecords.map((r, index) => `
-        <tr>
-          <td>${index + 1}</td>
-          <td>${r.d100}</td>
-          <td>${r.tipo}</td>
-          <td>${r.numFormato}</td>
-          <td>${r.fecha}</td>
-          <td>${r.dni}</td>
-          <td>${r.nombres}</td>
-        </tr>
-      `).join('');
-
-      totalCount.innerText = `${allAccumulatedRecords.length} registros`;
-    }
-
-    function exportCSV() {
-      if (allAccumulatedRecords.length === 0) {
-        alert("No hay registros para exportar.");
-        return;
-      }
-
-      let csvContent = "data:text/csv;charset=utf-8,\uFEFF"; 
-      csvContent += "Item;Formato D100 N°;Tipo;Numero de Formato;Fecha;DNI;Apellidos y Nombres\n";
-
-      allAccumulatedRecords.forEach((r, idx) => {
-        csvContent += `"${idx + 1}";"${r.d100}";"${r.tipo}";"${r.numFormato}";"${r.fecha}";"${r.dni}";"${r.nombres}"\n`;
-      });
-
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", `Consolidado_Registros_D100.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
-
-    function clearAllData() {
-      if (confirm("¿Estás seguro de que deseas vaciar toda la tabla?")) {
-        allAccumulatedRecords = [];
-        renderTable();
-      }
-    }
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>
