@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PDF a Tabla y Excel - N° ALTA, FECHA, TIPO DOC, N° DOC, AÑO SIAF y N° SIAF</title>
+  <title>PDF a Tabla y Excel - N° ALTA, FECHA, TIPO DOC, N° DOC, AÑO SIAF, N° SIAF y NSG</title>
   <link rel="stylesheet" href="styles.css" />
   <!-- PDF.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -13,7 +13,7 @@
 <body>
   <main class="container">
     <h1>Extractor de Control Patrimonial a Excel</h1>
-    <p>Sube tu archivo PDF para extraer N° ALTA, FECHA, TIPO DOC, N° DOC, AÑO SIAF y N° SIAF y exportarlos a Excel.</p>
+    <p>Sube tu archivo PDF para extraer N° ALTA, FECHA, TIPO DOC, N° DOC, AÑO SIAF, N° SIAF y NSG y exportarlos a Excel.</p>
 
     <div class="controls">
       <input type="file" id="pdfInput" accept="application/pdf" />
@@ -32,6 +32,7 @@
             <th>N° DOC</th>
             <th>AÑO SIAF</th>
             <th>N° SIAF</th>
+            <th>NSG</th>
           </tr>
         </thead>
         <tbody></tbody>
