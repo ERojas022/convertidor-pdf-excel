@@ -77,7 +77,7 @@ pdfInput.addEventListener("change", async (e) => {
           restante = matchSiaf[3].trim();
         }
 
-        // 2. Detectar NSG (código con guiones) y dejar el resto (descripción + serie/marca/modelo/motor + causal/precio)
+        // 2. Detectar NSG (código con guiones) y dejar el resto
         let nsg = "";
         let cuerpo = "";
         const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s*(.*)$/);
@@ -88,9 +88,11 @@ pdfInput.addEventListener("change", async (e) => {
           cuerpo = restante;
         }
 
-        // 3. Quitar PRECIO y GRAN UNIDAD al final (ej. 65,568.00 0734 - SMGE) si aparecen
-        const matchPrecio = cuerpo.match(/\s+(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\b/);
+        // 3. Extraer PRECIO (número con 2 decimales, ej. 3,686.04 o 65,568.00) y quitar lo que va después (Gran Unidad)
+        let precio = "";
+        const matchPrecio = cuerpo.match(/(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?:\s+.*)?$/);
         if (matchPrecio) {
+          precio = matchPrecio[1];
           cuerpo = cuerpo.slice(0, matchPrecio.index).trim();
         }
 
@@ -129,7 +131,8 @@ pdfInput.addEventListener("change", async (e) => {
           "N° SIAF": nSiaf,
           "NSG": nsg,
           "DESCRIPCIÓN": cuerpo,
-          "CAUSAL": causal
+          "CAUSAL": causal,
+          "PRECIO": precio
         });
       }
     }
@@ -158,7 +161,8 @@ function renderizarTabla(datos) {
       "N° SIAF",
       "NSG",
       "DESCRIPCIÓN",
-      "CAUSAL"
+      "CAUSAL",
+      "PRECIO"
     ];
 
     for (const col of columnas) {
