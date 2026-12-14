@@ -30,27 +30,35 @@ function extraerFechaInfoDeLineas(lineas) {
 }
 
 function parsearSegmentoDetalle(segmentoInicial) {
-  let restante = segmentoInicial.trim();
+  // Limpia puntos o espacios sueltos al inicio (ej. ". . 2310-12-260-0002-00002")
+  let restante = segmentoInicial.replace(/^[.\s·•\-_]+(?=\d)/, "").trim();
 
-  // 1. Detectar AÑO SIAF (4 dígitos) y N° SIAF (ej. 5 a 12 dígitos) si existen
+  // 1. Detectar AÑO SIAF (4 dígitos) y N° SIAF (ej. 4 a 12 dígitos) si existen
   let anioSiaf = "";
   let nSiaf = "";
   const matchSiaf = restante.match(/^(20\d{2}|19\d{2})\s+(\d{4,12})\s+(.*)$/);
   if (matchSiaf) {
     anioSiaf = matchSiaf[1];
     nSiaf = matchSiaf[2];
-    restante = matchSiaf[3].trim();
+    restante = matchSiaf[3].replace(/^[.\s·•\-_]+(?=\d)/, "").trim();
   }
 
-  // 2. Detectar NSG (código con guiones, ej. 7035-53-120-0033-00005 o 8810-10-302-0001-00119)
+  // 2. Detectar NSG (código con guiones, incluso si tiene puntos delante)
   let nsg = "";
   let cuerpo = "";
-  const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s*(.*)$/);
+  const matchNsg = restante.match(/^[.\s·•]*(\d+(?:-\d+)+)\s*(.*)$/);
   if (matchNsg) {
     nsg = matchNsg[1];
     cuerpo = matchNsg[2].trim();
   } else {
-    cuerpo = restante;
+    // Respaldo: si el NSG aparece tras algún residuo inicial
+    const matchNsgInterno = restante.match(/\b(\d{4}(?:-\d+){2,})\s+(.*)$/);
+    if (matchNsgInterno) {
+      nsg = matchNsgInterno[1];
+      cuerpo = matchNsgInterno[2].trim();
+    } else {
+      cuerpo = restante;
+    }
   }
 
   // 3. Buscar todos los números con formato de precio y tomar el ÚLTIMO antes de Gran Unidad o del final
@@ -73,6 +81,7 @@ function parsearSegmentoDetalle(segmentoInicial) {
   let causal = "";
   const patronesCausal = [
     /aceptaci[oó]n\s+de\s+donaci[oó]n/i,
+    /saneamiento/i,
     /reproducci[oó]n/i,
     /adquisici[oó]n/i,
     /reposici[oó]n/i,
@@ -174,8 +183,9 @@ pdfInput.addEventListener("change", async (e) => {
 
     // Fila completa: N° ALTA (6 dígitos), FECHA (dd/mm/aa o dd/mm/aaaa), TIPO DOC, N° DOC y resto
     const regexRegistroCompleto = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)\s+(\S+)(?:\s+(.*))?$/;
-    // Fila sin N° ALTA / FECHA / TIPO DOC / N° DOC: empieza con SIAF (año + número + NSG) o directamente con NSG
-    const regexRegistroSinCabecera = /^(?:(?:20\d{2}|19\d{2})\s+\d{4,12}\s+)?\d+(?:-\d+)+\s+/;
+    // Fila sin N° ALTA / FECHA / TIPO DOC / N° DOC: empieza con SIAF + NSG o con NSG (incluso tras puntos/espacios)
+    const regexRegistroSinCabecera =
+      /^(?:[.\s·•\-_]*(?:20\d{2}|19\d{2})\s+\d{4,12}\s+)?[.\s·•]*\d+(?:-\d+)+\s+/;
 
     for (const pagina of paginasConLineas) {
       const fechaInfoPagina = pagina.fechaInfo || fechaInfoGlobal;
