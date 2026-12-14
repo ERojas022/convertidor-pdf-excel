@@ -56,7 +56,7 @@ pdfInput.addEventListener("change", async (e) => {
       }
     }
 
-    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto para detectar AÑO SIAF, N° SIAF y NSG
+    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto para AÑO SIAF, N° SIAF, NSG y DESCRIPCIÓN
     const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)\s+(\S+)(?:\s+(.*))?$/;
 
     for (const linea of lineasTexto) {
@@ -77,11 +77,34 @@ pdfInput.addEventListener("change", async (e) => {
           restante = matchSiaf[3].trim();
         }
 
-        // 2. Detectar NSG (código con guiones, ej. 7010-10-010-0322-00016)
+        // 2. Detectar NSG (código con guiones) y dejar todo lo demás (descripción + serie/marca/modelo/motor)
         let nsg = "";
-        const matchNsg = restante.match(/^(\d+(?:-\d+)+)\b/);
+        let descripcion = "";
+        const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s*(.*)$/);
         if (matchNsg) {
           nsg = matchNsg[1];
+          descripcion = matchNsg[2].trim();
+        } else {
+          descripcion = restante;
+        }
+
+        // 3. Si al final aparece PRECIO + GRAN UNIDAD (ej. 65,568.00 0734 - SMGE), cortar desde ahí
+        const matchPrecio = descripcion.match(/\s+(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\b/);
+        if (matchPrecio) {
+          descripcion = descripcion.slice(0, matchPrecio.index).trim();
+        }
+
+        // 4. Si justo antes del precio/fin aparece una CAUSAL conocida, retirarla de DESCRIPCIÓN
+        const patronesCausal = [
+          /\s+aceptaci[oó]n\s+de\s+donaci[oó]n\s*$/i,
+          /\s+adquisici[oó]n\s*$/i,
+          /\s+reposici[oó]n\s*$/i,
+          /\s+transferencia\s*$/i,
+          /\s+donaci[oó]n\s*$/i,
+          /\s+alta\s*$/i
+        ];
+        for (const regexCausal of patronesCausal) {
+          descripcion = descripcion.replace(regexCausal, "").trim();
         }
 
         registrosExtraidos.push({
@@ -91,7 +114,8 @@ pdfInput.addEventListener("change", async (e) => {
           "N° DOC": nDoc,
           "AÑO SIAF": anioSiaf,
           "N° SIAF": nSiaf,
-          "NSG": nsg
+          "NSG": nsg,
+          "DESCRIPCIÓN": descripcion
         });
       }
     }
@@ -111,7 +135,16 @@ function renderizarTabla(datos) {
   tbody.innerHTML = "";
   for (const fila of datos) {
     const tr = document.createElement("tr");
-    const columnas = ["N° ALTA", "FECHA", "TIPO DOC", "N° DOC", "AÑO SIAF", "N° SIAF", "NSG"];
+    const columnas = [
+      "N° ALTA",
+      "FECHA",
+      "TIPO DOC",
+      "N° DOC",
+      "AÑO SIAF",
+      "N° SIAF",
+      "NSG",
+      "DESCRIPCIÓN"
+    ];
 
     for (const col of columnas) {
       const td = document.createElement("td");
