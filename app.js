@@ -56,8 +56,8 @@ pdfInput.addEventListener("change", async (e) => {
       }
     }
 
-    // Extraer N° ALTA (6 dígitos) y FECHA (dd/mm/aa o dd/mm/aaaa)
-    const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\b/;
+    // Extraer N° ALTA (6 dígitos), FECHA (dd/mm/aa o dd/mm/aaaa) y TIPO DOC (ej. NEA, O/C, OF)
+    const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)/;
 
     for (const linea of lineasTexto) {
       const lineaLimpia = linea.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
@@ -66,7 +66,8 @@ pdfInput.addEventListener("change", async (e) => {
       if (match) {
         registrosExtraidos.push({
           "N° ALTA": match[1],
-          "FECHA": match[2]
+          "FECHA": match[2],
+          "TIPO DOC": match[3]
         });
       }
     }
@@ -94,6 +95,10 @@ function renderizarTabla(datos) {
     const tdFecha = document.createElement("td");
     tdFecha.textContent = fila["FECHA"];
     tr.appendChild(tdFecha);
+
+    const tdTipoDoc = document.createElement("td");
+    tdTipoDoc.textContent = fila["TIPO DOC"];
+    tr.appendChild(tdTipoDoc);
 
     tbody.appendChild(tr);
   }
