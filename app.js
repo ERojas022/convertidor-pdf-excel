@@ -56,8 +56,8 @@ pdfInput.addEventListener("change", async (e) => {
       }
     }
 
-    // Validar filas de registro que empiecen exactamente con 6 dígitos seguidos de la fecha dd/mm/aa
-    const regexRegistro = /^(\d{6})\s+\d{2}\/\d{2}\/\d{2}\b/;
+    // Extraer N° ALTA (6 dígitos) y FECHA (dd/mm/aa o dd/mm/aaaa)
+    const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\b/;
 
     for (const linea of lineasTexto) {
       const lineaLimpia = linea.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
@@ -65,7 +65,8 @@ pdfInput.addEventListener("change", async (e) => {
 
       if (match) {
         registrosExtraidos.push({
-          "N° ALTA": match[1]
+          "N° ALTA": match[1],
+          "FECHA": match[2]
         });
       }
     }
@@ -85,9 +86,15 @@ function renderizarTabla(datos) {
   tbody.innerHTML = "";
   for (const fila of datos) {
     const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.textContent = fila["N° ALTA"];
-    tr.appendChild(td);
+
+    const tdAlta = document.createElement("td");
+    tdAlta.textContent = fila["N° ALTA"];
+    tr.appendChild(tdAlta);
+
+    const tdFecha = document.createElement("td");
+    tdFecha.textContent = fila["FECHA"];
+    tr.appendChild(tdFecha);
+
     tbody.appendChild(tr);
   }
 }
