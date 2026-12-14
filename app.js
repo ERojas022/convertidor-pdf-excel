@@ -56,33 +56,16 @@ pdfInput.addEventListener("change", async (e) => {
       }
     }
 
-    // Filtrar líneas que parezcan registros (ej. inician con 6 dígitos de N° Alta y fecha dd/mm/aa)
-    const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2})\s+(\S+)\s+(\S+)\s+(.*)$/;
+    // Validar filas de registro que empiecen exactamente con 6 dígitos seguidos de la fecha dd/mm/aa
+    const regexRegistro = /^(\d{6})\s+\d{2}\/\d{2}\/\d{2}\b/;
 
     for (const linea of lineasTexto) {
       const lineaLimpia = linea.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
       const match = lineaLimpia.match(regexRegistro);
 
       if (match) {
-        const [, nAlta, fecha, tipoDoc, nDoc, resto] = match;
-        const parsed = parsearRestoFila(resto);
-
         registrosExtraidos.push({
-          "N° ALTA": nAlta,
-          "Fecha": fecha,
-          "Tipo Doc.": tipoDoc,
-          "N° Doc.": nDoc,
-          "Año SIAF": parsed.anioSiaf,
-          "N° SIAF": parsed.nSiaf,
-          "NSG": parsed.nsg,
-          "DESCRIPCIÓN": parsed.descripcion,
-          "Serie": parsed.serie,
-          "Marca": parsed.marca,
-          "Modelo": parsed.modelo,
-          "Motor": parsed.motor,
-          "CAUSAL": parsed.causal,
-          "PRECIO": parsed.precio,
-          "Gran Unidad": parsed.granUnidad
+          "N° ALTA": match[1]
         });
       }
     }
@@ -98,81 +81,13 @@ pdfInput.addEventListener("change", async (e) => {
   }
 });
 
-function parsearRestoFila(texto) {
-  let restante = texto.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
-
-  // 1. Extraer Año SIAF (4 dígitos) y N° SIAF (ej. 10 dígitos) si existen antes del NSG
-  let anioSiaf = "";
-  let nSiaf = "";
-  const matchSiaf = restante.match(/^(\d{4})\s+(\d{6,12})\s+(.*)$/);
-  if (matchSiaf) {
-    anioSiaf = matchSiaf[1];
-    nSiaf = matchSiaf[2];
-    restante = matchSiaf[3].trim();
-  }
-
-  // 2. Extraer NSG (código con guiones al inicio, ej. 7010-10-010-0322-00016 o 3770-10-205-0030-00041)
-  let nsg = "";
-  const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s+(.*)$/);
-  if (matchNsg) {
-    nsg = matchNsg[1];
-    restante = matchNsg[2].trim();
-  }
-
-  // 3. Extraer PRECIO y GRAN UNIDAD al final (ej. 3,686.04 0790 - COSALE)
-  let precio = "";
-  let granUnidad = "";
-  const matchPrecio = restante.match(/(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\s*(.*)$/);
-  if (matchPrecio) {
-    precio = matchPrecio[1];
-    granUnidad = matchPrecio[2].trim();
-    restante = restante.slice(0, matchPrecio.index).trim();
-  }
-
-  // 4. Extraer CAUSAL conocida si aparece antes del precio
-  let causal = "";
-  const patronesCausal = [
-    /aceptaci[oó]n\s+de\s+donaci[oó]n/i,
-    /adquisici[oó]n/i,
-    /reposici[oó]n/i,
-    /transferencia/i,
-    /donaci[oó]n/i,
-    /\balta\b/i
-  ];
-
-  for (const regexCausal of patronesCausal) {
-    const matchC = restante.match(regexCausal);
-    if (matchC) {
-      causal = matchC[0].trim();
-      restante = restante.slice(0, matchC.index).trim();
-      break;
-    }
-  }
-
-  return {
-    anioSiaf,
-    nSiaf,
-    nsg,
-    descripcion: restante,
-    serie: "",
-    marca: "",
-    modelo: "",
-    motor: "",
-    causal,
-    precio,
-    granUnidad
-  };
-}
-
 function renderizarTabla(datos) {
   tbody.innerHTML = "";
   for (const fila of datos) {
     const tr = document.createElement("tr");
-    Object.values(fila).forEach((valor) => {
-      const td = document.createElement("td");
-      td.textContent = valor;
-      tr.appendChild(td);
-    });
+    const td = document.createElement("td");
+    td.textContent = fila["N° ALTA"];
+    tr.appendChild(td);
     tbody.appendChild(tr);
   }
 }
