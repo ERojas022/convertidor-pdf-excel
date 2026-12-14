@@ -56,7 +56,7 @@ pdfInput.addEventListener("change", async (e) => {
       }
     }
 
-    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto para detectar AÑO SIAF
+    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto para detectar AÑO SIAF y N° SIAF
     const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)\s+(\S+)(?:\s+(.*))?$/;
 
     for (const linea of lineasTexto) {
@@ -65,16 +65,18 @@ pdfInput.addEventListener("change", async (e) => {
 
       if (match) {
         const [, nAlta, fecha, tipoDoc, nDoc, resto = ""] = match;
-        // Si hay un año de 4 dígitos (ej. 2024) seguido del N° SIAF (6 a 12 dígitos), lo tomamos como AÑO SIAF
-        const matchAnioSiaf = resto.trim().match(/^(\d{4})\s+\d{6,12}\b/);
-        const anioSiaf = matchAnioSiaf ? matchAnioSiaf[1] : "";
+        // Detecta año de 4 dígitos (ej. 2024) seguido del N° SIAF (6 a 12 dígitos)
+        const matchSiaf = resto.trim().match(/^(\d{4})\s+(\d{6,12})\b/);
+        const anioSiaf = matchSiaf ? matchSiaf[1] : "";
+        const nSiaf = matchSiaf ? matchSiaf[2] : "";
 
         registrosExtraidos.push({
           "N° ALTA": nAlta,
           "FECHA": fecha,
           "TIPO DOC": tipoDoc,
           "N° DOC": nDoc,
-          "AÑO SIAF": anioSiaf
+          "AÑO SIAF": anioSiaf,
+          "N° SIAF": nSiaf
         });
       }
     }
@@ -114,6 +116,10 @@ function renderizarTabla(datos) {
     const tdAnioSiaf = document.createElement("td");
     tdAnioSiaf.textContent = fila["AÑO SIAF"];
     tr.appendChild(tdAnioSiaf);
+
+    const tdNSiaf = document.createElement("td");
+    tdNSiaf.textContent = fila["N° SIAF"];
+    tr.appendChild(tdNSiaf);
 
     tbody.appendChild(tr);
   }
