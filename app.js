@@ -30,20 +30,36 @@ function extraerFechaInfoDeLineas(lineas) {
 }
 
 function parsearSegmentoDetalle(segmentoInicial) {
-  // Limpia puntos o espacios sueltos al inicio (ej. ". . 2310-12-260-0002-00002")
   let restante = segmentoInicial.replace(/^[.\s·•\-_]+(?=\d)/, "").trim();
 
-  // 1. Detectar AÑO SIAF (4 dígitos) y N° SIAF (ej. 4 a 12 dígitos) si existen
   let anioSiaf = "";
   let nSiaf = "";
-  const matchSiaf = restante.match(/^(20\d{2}|19\d{2})\s+(\d{4,12})\s+(.*)$/);
+
+  // Caso A: Año separado seguido de N° SIAF (ej. "2024 14350 7035-...")
+  let matchSiaf = restante.match(/^(20\d{2}|19\d{2})\s+(\d{4,12})\s+(.*)$/);
   if (matchSiaf) {
     anioSiaf = matchSiaf[1];
     nSiaf = matchSiaf[2];
     restante = matchSiaf[3].replace(/^[.\s·•\-_]+(?=\d)/, "").trim();
+  } else {
+    // Caso B: N° SIAF pegado al Año al final del bloque numérico (ej. "00000002024 7330-10-230-0016-00001 ...")
+    const matchSiafPegado = restante.match(/^(\d{1,12})(20\d{2}|19\d{2})\s+(.*)$/);
+    if (matchSiafPegado) {
+      nSiaf = matchSiafPegado[1];
+      anioSiaf = matchSiafPegado[2];
+      restante = matchSiafPegado[3].replace(/^[.\s·•\-_]+(?=\d)/, "").trim();
+    } else {
+      // Caso C: N° SIAF separado seguido de Año (ej. "0000000 2024 7330-...")
+      const matchSiafInvertido = restante.match(/^(\d{4,12})\s+(20\d{2}|19\d{2})\s+(.*)$/);
+      if (matchSiafInvertido) {
+        nSiaf = matchSiafInvertido[1];
+        anioSiaf = matchSiafInvertido[2];
+        restante = matchSiafInvertido[3].replace(/^[.\s·•\-_]+(?=\d)/, "").trim();
+      }
+    }
   }
 
-  // 2. Detectar NSG (código con guiones, incluso si tiene puntos delante)
+  // Detectar NSG (código con guiones, ej. 7330-10-230-0016-00001 o 2310-77-325-0005-00005)
   let nsg = "";
   let cuerpo = "";
   const matchNsg = restante.match(/^[.\s·•]*(\d+(?:-\d+)+)\s*(.*)$/);
@@ -51,7 +67,6 @@ function parsearSegmentoDetalle(segmentoInicial) {
     nsg = matchNsg[1];
     cuerpo = matchNsg[2].trim();
   } else {
-    // Respaldo: si el NSG aparece tras algún residuo inicial
     const matchNsgInterno = restante.match(/\b(\d{4}(?:-\d+){2,})\s+(.*)$/);
     if (matchNsgInterno) {
       nsg = matchNsgInterno[1];
@@ -61,7 +76,7 @@ function parsearSegmentoDetalle(segmentoInicial) {
     }
   }
 
-  // 3. Buscar todos los números con formato de precio y tomar el ÚLTIMO antes de Gran Unidad o del final
+  // Buscar todos los números con formato de precio y tomar el ÚLTIMO antes de Gran Unidad o del final
   let precio = "";
   let granUnidad = "";
   const coincidenciasPrecio = [
@@ -77,7 +92,7 @@ function parsearSegmentoDetalle(segmentoInicial) {
     cuerpo = cuerpo.slice(0, ultimoMatch.index).trim();
   }
 
-  // 4. Extraer CAUSAL si aparece en el cuerpo y dejarla fuera de DESCRIPCIÓN
+  // Extraer CAUSAL si aparece en el cuerpo y dejarla fuera de DESCRIPCIÓN
   let causal = "";
   const patronesCausal = [
     /aceptaci[oó]n\s+de\s+donaci[oó]n/i,
@@ -181,11 +196,9 @@ pdfInput.addEventListener("change", async (e) => {
       });
     }
 
-    // Fila completa: N° ALTA (6 dígitos), FECHA (dd/mm/aa o dd/mm/aaaa), TIPO DOC, N° DOC y resto
     const regexRegistroCompleto = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)\s+(\S+)(?:\s+(.*))?$/;
-    // Fila sin N° ALTA / FECHA / TIPO DOC / N° DOC: empieza con SIAF + NSG o con NSG (incluso tras puntos/espacios)
     const regexRegistroSinCabecera =
-      /^(?:[.\s·•\-_]*(?:20\d{2}|19\d{2})\s+\d{4,12}\s+)?[.\s·•]*\d+(?:-\d+)+\s+/;
+      /^(?:[.\s·•\-_]*(?:\d{1,12}(?:20\d{2}|19\d{2})|(?:20\d{2}|19\d{2})\s+\d{4,12}|\d{4,12}\s+(?:20\d{2}|19\d{2}))\s+)?[.\s·•]*\d+(?:-\d+)+\s+/;
 
     for (const pagina of paginasConLineas) {
       const fechaInfoPagina = pagina.fechaInfo || fechaInfoGlobal;
