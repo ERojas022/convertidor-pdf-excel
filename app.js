@@ -88,11 +88,13 @@ pdfInput.addEventListener("change", async (e) => {
           cuerpo = restante;
         }
 
-        // 3. Extraer PRECIO (número con 2 decimales, ej. 3,686.04 o 65,568.00) y quitar lo que va después (Gran Unidad)
+        // 3. Extraer PRECIO (número con 2 decimales) y GRAN UNIDAD (lo que sigue después del precio)
         let precio = "";
-        const matchPrecio = cuerpo.match(/(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?:\s+.*)?$/);
+        let granUnidad = "";
+        const matchPrecio = cuerpo.match(/(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?:\s+(.*))?$/);
         if (matchPrecio) {
           precio = matchPrecio[1];
+          granUnidad = (matchPrecio[2] || "").trim();
           cuerpo = cuerpo.slice(0, matchPrecio.index).trim();
         }
 
@@ -132,7 +134,8 @@ pdfInput.addEventListener("change", async (e) => {
           "NSG": nsg,
           "DESCRIPCIÓN": cuerpo,
           "CAUSAL": causal,
-          "PRECIO": precio
+          "PRECIO": precio,
+          "GRAN UNIDAD": granUnidad
         });
       }
     }
@@ -162,7 +165,8 @@ function renderizarTabla(datos) {
       "NSG",
       "DESCRIPCIÓN",
       "CAUSAL",
-      "PRECIO"
+      "PRECIO",
+      "GRAN UNIDAD"
     ];
 
     for (const col of columnas) {
