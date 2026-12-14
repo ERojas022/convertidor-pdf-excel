@@ -8,6 +8,29 @@ const tbody = document.querySelector("#resultTable tbody");
 
 let registrosExtraidos = [];
 
+function extraerFechaInfoDeLineas(lineas) {
+  for (let i = 0; i < lineas.length; i++) {
+    const actual = lineas[i];
+    // Busca la fila de encabezados DIA MES AÑO y toma la siguiente línea con los valores (ej. 09 06 2026)
+    if (/\bD[IÍ]A\b.*\bMES\b.*\bA[ÑN]O\b/i.test(actual)) {
+      const siguiente = lineas[i + 1] || "";
+      const matchValores = siguiente.match(/\b(\d{2})\s+(\d{2})\s+(\d{4})\b/);
+      if (matchValores) {
+        return `${matchValores[1]}/${matchValores[2]}/${matchValores[3]}`;
+      }
+    }
+
+    // Respaldo: si DIA, MES y AÑO aparecen en la misma línea con sus valores
+    const matchMismaLinea = actual.match(
+      /\bD[IÍ]A\b.*\bMES\b.*\bA[ÑN]O\b.*?(\d{2})\s+(\d{2})\s+(\d{4})/i
+    );
+    if (matchMismaLinea) {
+      return `${matchMismaLinea[1]}/${matchMismaLinea[2]}/${matchMismaLinea[3]}`;
+    }
+  }
+  return "";
+}
+
 pdfInput.addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
@@ -20,7 +43,8 @@ pdfInput.addEventListener("change", async (e) => {
   try {
     const arrayBuffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-    const lineasTexto = [];
+    const paginasConLineas = [];
+    let fechaInfoGlobal = "";
 
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
       const page = await pdf.getPage(pageNum);
@@ -49,100 +73,120 @@ pdfInput.addEventListener("change", async (e) => {
 
       // Ordenar de arriba hacia abajo y de izquierda a derecha
       const ysOrdenados = Array.from(filasMap.keys()).sort((a, b) => b - a);
+      const lineasPagina = [];
       for (const y of ysOrdenados) {
         const filaOrdenada = filasMap.get(y).sort((a, b) => a.x - b.x);
-        const textoLinea = filaOrdenada.map((el) => el.str).join(" ");
-        lineasTexto.push(textoLinea);
+        const textoLinea = filaOrdenada
+          .map((el) => el.str)
+          .join(" ")
+          .replace(/\u00A0/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        lineasPagina.push(textoLinea);
       }
+
+      const fechaPagina = extraerFechaInfoDeLineas(lineasPagina);
+      if (fechaPagina && !fechaInfoGlobal) {
+        fechaInfoGlobal = fechaPagina;
+      }
+
+      paginasConLineas.push({
+        lineas: lineasPagina,
+        fechaInfo: fechaPagina
+      });
     }
 
     // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto
     const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)\s+(\S+)(?:\s+(.*))?$/;
 
-    for (const linea of lineasTexto) {
-      const lineaLimpia = linea.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
-      const match = lineaLimpia.match(regexRegistro);
+    for (const pagina of paginasConLineas) {
+      const fechaInfoPagina = pagina.fechaInfo || fechaInfoGlobal;
 
-      if (match) {
-        const [, nAlta, fecha, tipoDoc, nDoc, resto = ""] = match;
-        let restante = resto.trim();
+      for (const linea of pagina.lineas) {
+        const match = linea.match(regexRegistro);
 
-        // 1. Detectar AÑO SIAF (4 dígitos) y N° SIAF (6 a 12 dígitos) si existen
-        let anioSiaf = "";
-        let nSiaf = "";
-        const matchSiaf = restante.match(/^(\d{4})\s+(\d{6,12})\s*(.*)$/);
-        if (matchSiaf) {
-          anioSiaf = matchSiaf[1];
-          nSiaf = matchSiaf[2];
-          restante = matchSiaf[3].trim();
-        }
+        if (match) {
+          const [, nAlta, fecha, tipoDoc, nDoc, resto = ""] = match;
+          let restante = resto.trim();
 
-        // 2. Detectar NSG (código con guiones) y dejar el resto
-        let nsg = "";
-        let cuerpo = "";
-        const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s*(.*)$/);
-        if (matchNsg) {
-          nsg = matchNsg[1];
-          cuerpo = matchNsg[2].trim();
-        } else {
-          cuerpo = restante;
-        }
-
-        // 3. Buscar todos los números con formato de precio y tomar el ÚLTIMO antes de Gran Unidad o del final
-        let precio = "";
-        let granUnidad = "";
-        const coincidenciasPrecio = [
-          ...cuerpo.matchAll(
-            /(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?=\s+(?:\d{3,4}\s*-|[A-ZÁÉÍÓÚÑ]{2,})|\s*$)/g
-          )
-        ];
-
-        if (coincidenciasPrecio.length > 0) {
-          const ultimoMatch = coincidenciasPrecio[coincidenciasPrecio.length - 1];
-          precio = ultimoMatch[1];
-          granUnidad = cuerpo.slice(ultimoMatch.index + ultimoMatch[0].length).trim();
-          cuerpo = cuerpo.slice(0, ultimoMatch.index).trim();
-        }
-
-        // 4. Extraer CAUSAL si aparece en el cuerpo y dejarla fuera de DESCRIPCIÓN
-        let causal = "";
-        const patronesCausal = [
-          /aceptaci[oó]n\s+de\s+donaci[oó]n/i,
-          /adquisici[oó]n/i,
-          /reposici[oó]n/i,
-          /transferencia/i,
-          /donaci[oó]n/i,
-          /\balta\b/i
-        ];
-
-        for (const regexCausal of patronesCausal) {
-          const matchC = cuerpo.match(regexCausal);
-          if (matchC) {
-            causal = matchC[0].trim();
-            cuerpo = (
-              cuerpo.slice(0, matchC.index) +
-              " " +
-              cuerpo.slice(matchC.index + matchC[0].length)
-            )
-              .replace(/\s+/g, " ")
-              .trim();
-            break;
+          // 1. Detectar AÑO SIAF (4 dígitos) y N° SIAF (6 a 12 dígitos) si existen
+          let anioSiaf = "";
+          let nSiaf = "";
+          const matchSiaf = restante.match(/^(\d{4})\s+(\d{6,12})\s*(.*)$/);
+          if (matchSiaf) {
+            anioSiaf = matchSiaf[1];
+            nSiaf = matchSiaf[2];
+            restante = matchSiaf[3].trim();
           }
-        }
 
-        registrosExtraidos.push({
-          "N° ALTA": nAlta,
-          "FECHA": fecha,
-          "TIPO DOC": tipoDoc,
-          "N° DOC": nDoc,
-          "AÑO SIAF": anioSiaf,
-          "N° SIAF": nSiaf,
-          "NSG": nsg,
-          "DESCRIPCIÓN": cuerpo,
-          "CAUSAL": causal,
-          "PRECIO": precio,
-          "GRAN UNIDAD": granUnidad
-        });
+          // 2. Detectar NSG (código con guiones) y dejar el resto
+          let nsg = "";
+          let cuerpo = "";
+          const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s*(.*)$/);
+          if (matchNsg) {
+            nsg = matchNsg[1];
+            cuerpo = matchNsg[2].trim();
+          } else {
+            cuerpo = restante;
+          }
+
+          // 3. Buscar todos los números con formato de precio y tomar el ÚLTIMO antes de Gran Unidad o del final
+          let precio = "";
+          let granUnidad = "";
+          const coincidenciasPrecio = [
+            ...cuerpo.matchAll(
+              /(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?=\s+(?:\d{3,4}\s*-|[A-ZÁÉÍÓÚÑ]{2,})|\s*$)/g
+            )
+          ];
+
+          if (coincidenciasPrecio.length > 0) {
+            const ultimoMatch = coincidenciasPrecio[coincidenciasPrecio.length - 1];
+            precio = ultimoMatch[1];
+            granUnidad = cuerpo.slice(ultimoMatch.index + ultimoMatch[0].length).trim();
+            cuerpo = cuerpo.slice(0, ultimoMatch.index).trim();
+          }
+
+          // 4. Extraer CAUSAL si aparece en el cuerpo y dejarla fuera de DESCRIPCIÓN
+          let causal = "";
+          const patronesCausal = [
+            /aceptaci[oó]n\s+de\s+donaci[oó]n/i,
+            /adquisici[oó]n/i,
+            /reposici[oó]n/i,
+            /transferencia/i,
+            /donaci[oó]n/i,
+            /\balta\b/i
+          ];
+
+          for (const regexCausal of patronesCausal) {
+            const matchC = cuerpo.match(regexCausal);
+            if (matchC) {
+              causal = matchC[0].trim();
+              cuerpo = (
+                cuerpo.slice(0, matchC.index) +
+                " " +
+                cuerpo.slice(matchC.index + matchC[0].length)
+              )
+                .replace(/\s+/g, " ")
+                .trim();
+              break;
+            }
+          }
+
+          registrosExtraidos.push({
+            "N° ALTA": nAlta,
+            "FECHA": fecha,
+            "TIPO DOC": tipoDoc,
+            "N° DOC": nDoc,
+            "AÑO SIAF": anioSiaf,
+            "N° SIAF": nSiaf,
+            "NSG": nsg,
+            "DESCRIPCIÓN": cuerpo,
+            "CAUSAL": causal,
+            "PRECIO": precio,
+            "GRAN UNIDAD": granUnidad,
+            "FECHA DE INFO": fechaInfoPagina
+          });
+        }
       }
     }
 
@@ -172,7 +216,8 @@ function renderizarTabla(datos) {
       "DESCRIPCIÓN",
       "CAUSAL",
       "PRECIO",
-      "GRAN UNIDAD"
+      "GRAN UNIDAD",
+      "FECHA DE INFO"
     ];
 
     for (const col of columnas) {
