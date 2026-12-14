@@ -56,7 +56,7 @@ pdfInput.addEventListener("change", async (e) => {
       }
     }
 
-    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto para AÑO SIAF, N° SIAF, NSG y DESCRIPCIÓN
+    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto
     const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)\s+(\S+)(?:\s+(.*))?$/;
 
     for (const linea of lineasTexto) {
@@ -77,34 +77,47 @@ pdfInput.addEventListener("change", async (e) => {
           restante = matchSiaf[3].trim();
         }
 
-        // 2. Detectar NSG (código con guiones) y dejar todo lo demás (descripción + serie/marca/modelo/motor)
+        // 2. Detectar NSG (código con guiones) y dejar el resto (descripción + serie/marca/modelo/motor + causal/precio)
         let nsg = "";
-        let descripcion = "";
+        let cuerpo = "";
         const matchNsg = restante.match(/^(\d+(?:-\d+)+)\s*(.*)$/);
         if (matchNsg) {
           nsg = matchNsg[1];
-          descripcion = matchNsg[2].trim();
+          cuerpo = matchNsg[2].trim();
         } else {
-          descripcion = restante;
+          cuerpo = restante;
         }
 
-        // 3. Si al final aparece PRECIO + GRAN UNIDAD (ej. 65,568.00 0734 - SMGE), cortar desde ahí
-        const matchPrecio = descripcion.match(/\s+(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\b/);
+        // 3. Quitar PRECIO y GRAN UNIDAD al final (ej. 65,568.00 0734 - SMGE) si aparecen
+        const matchPrecio = cuerpo.match(/\s+(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\b/);
         if (matchPrecio) {
-          descripcion = descripcion.slice(0, matchPrecio.index).trim();
+          cuerpo = cuerpo.slice(0, matchPrecio.index).trim();
         }
 
-        // 4. Si justo antes del precio/fin aparece una CAUSAL conocida, retirarla de DESCRIPCIÓN
+        // 4. Extraer CAUSAL si aparece en el cuerpo y dejarla fuera de DESCRIPCIÓN
+        let causal = "";
         const patronesCausal = [
-          /\s+aceptaci[oó]n\s+de\s+donaci[oó]n\s*$/i,
-          /\s+adquisici[oó]n\s*$/i,
-          /\s+reposici[oó]n\s*$/i,
-          /\s+transferencia\s*$/i,
-          /\s+donaci[oó]n\s*$/i,
-          /\s+alta\s*$/i
+          /aceptaci[oó]n\s+de\s+donaci[oó]n/i,
+          /adquisici[oó]n/i,
+          /reposici[oó]n/i,
+          /transferencia/i,
+          /donaci[oó]n/i,
+          /\balta\b/i
         ];
+
         for (const regexCausal of patronesCausal) {
-          descripcion = descripcion.replace(regexCausal, "").trim();
+          const matchC = cuerpo.match(regexCausal);
+          if (matchC) {
+            causal = matchC[0].trim();
+            cuerpo = (
+              cuerpo.slice(0, matchC.index) +
+              " " +
+              cuerpo.slice(matchC.index + matchC[0].length)
+            )
+              .replace(/\s+/g, " ")
+              .trim();
+            break;
+          }
         }
 
         registrosExtraidos.push({
@@ -115,7 +128,8 @@ pdfInput.addEventListener("change", async (e) => {
           "AÑO SIAF": anioSiaf,
           "N° SIAF": nSiaf,
           "NSG": nsg,
-          "DESCRIPCIÓN": descripcion
+          "DESCRIPCIÓN": cuerpo,
+          "CAUSAL": causal
         });
       }
     }
@@ -143,7 +157,8 @@ function renderizarTabla(datos) {
       "AÑO SIAF",
       "N° SIAF",
       "NSG",
-      "DESCRIPCIÓN"
+      "DESCRIPCIÓN",
+      "CAUSAL"
     ];
 
     for (const col of columnas) {
