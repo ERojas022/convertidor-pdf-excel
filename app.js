@@ -88,14 +88,20 @@ pdfInput.addEventListener("change", async (e) => {
           cuerpo = restante;
         }
 
-        // 3. Extraer PRECIO (número con 2 decimales) y GRAN UNIDAD (lo que sigue después del precio)
+        // 3. Buscar todos los números con formato de precio y tomar el ÚLTIMO antes de Gran Unidad o del final
         let precio = "";
         let granUnidad = "";
-        const matchPrecio = cuerpo.match(/(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?:\s+(.*))?$/);
-        if (matchPrecio) {
-          precio = matchPrecio[1];
-          granUnidad = (matchPrecio[2] || "").trim();
-          cuerpo = cuerpo.slice(0, matchPrecio.index).trim();
+        const coincidenciasPrecio = [
+          ...cuerpo.matchAll(
+            /(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})(?=\s+(?:\d{3,4}\s*-|[A-ZÁÉÍÓÚÑ]{2,})|\s*$)/g
+          )
+        ];
+
+        if (coincidenciasPrecio.length > 0) {
+          const ultimoMatch = coincidenciasPrecio[coincidenciasPrecio.length - 1];
+          precio = ultimoMatch[1];
+          granUnidad = cuerpo.slice(ultimoMatch.index + ultimoMatch[0].length).trim();
+          cuerpo = cuerpo.slice(0, ultimoMatch.index).trim();
         }
 
         // 4. Extraer CAUSAL si aparece en el cuerpo y dejarla fuera de DESCRIPCIÓN
