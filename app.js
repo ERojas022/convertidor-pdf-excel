@@ -56,7 +56,7 @@ pdfInput.addEventListener("change", async (e) => {
       }
     }
 
-    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto para detectar AÑO SIAF y N° SIAF
+    // Extraer N° ALTA, FECHA, TIPO DOC, N° DOC y el resto para detectar AÑO SIAF, N° SIAF y NSG
     const regexRegistro = /^(\d{6})\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\S+)\s+(\S+)(?:\s+(.*))?$/;
 
     for (const linea of lineasTexto) {
@@ -65,10 +65,24 @@ pdfInput.addEventListener("change", async (e) => {
 
       if (match) {
         const [, nAlta, fecha, tipoDoc, nDoc, resto = ""] = match;
-        // Detecta año de 4 dígitos (ej. 2024) seguido del N° SIAF (6 a 12 dígitos)
-        const matchSiaf = resto.trim().match(/^(\d{4})\s+(\d{6,12})\b/);
-        const anioSiaf = matchSiaf ? matchSiaf[1] : "";
-        const nSiaf = matchSiaf ? matchSiaf[2] : "";
+        let restante = resto.trim();
+
+        // 1. Detectar AÑO SIAF (4 dígitos) y N° SIAF (6 a 12 dígitos) si existen
+        let anioSiaf = "";
+        let nSiaf = "";
+        const matchSiaf = restante.match(/^(\d{4})\s+(\d{6,12})\s*(.*)$/);
+        if (matchSiaf) {
+          anioSiaf = matchSiaf[1];
+          nSiaf = matchSiaf[2];
+          restante = matchSiaf[3].trim();
+        }
+
+        // 2. Detectar NSG (código con guiones, ej. 7010-10-010-0322-00016)
+        let nsg = "";
+        const matchNsg = restante.match(/^(\d+(?:-\d+)+)\b/);
+        if (matchNsg) {
+          nsg = matchNsg[1];
+        }
 
         registrosExtraidos.push({
           "N° ALTA": nAlta,
@@ -76,7 +90,8 @@ pdfInput.addEventListener("change", async (e) => {
           "TIPO DOC": tipoDoc,
           "N° DOC": nDoc,
           "AÑO SIAF": anioSiaf,
-          "N° SIAF": nSiaf
+          "N° SIAF": nSiaf,
+          "NSG": nsg
         });
       }
     }
@@ -96,30 +111,13 @@ function renderizarTabla(datos) {
   tbody.innerHTML = "";
   for (const fila of datos) {
     const tr = document.createElement("tr");
+    const columnas = ["N° ALTA", "FECHA", "TIPO DOC", "N° DOC", "AÑO SIAF", "N° SIAF", "NSG"];
 
-    const tdAlta = document.createElement("td");
-    tdAlta.textContent = fila["N° ALTA"];
-    tr.appendChild(tdAlta);
-
-    const tdFecha = document.createElement("td");
-    tdFecha.textContent = fila["FECHA"];
-    tr.appendChild(tdFecha);
-
-    const tdTipoDoc = document.createElement("td");
-    tdTipoDoc.textContent = fila["TIPO DOC"];
-    tr.appendChild(tdTipoDoc);
-
-    const tdNDoc = document.createElement("td");
-    tdNDoc.textContent = fila["N° DOC"];
-    tr.appendChild(tdNDoc);
-
-    const tdAnioSiaf = document.createElement("td");
-    tdAnioSiaf.textContent = fila["AÑO SIAF"];
-    tr.appendChild(tdAnioSiaf);
-
-    const tdNSiaf = document.createElement("td");
-    tdNSiaf.textContent = fila["N° SIAF"];
-    tr.appendChild(tdNSiaf);
+    for (const col of columnas) {
+      const td = document.createElement("td");
+      td.textContent = fila[col];
+      tr.appendChild(td);
+    }
 
     tbody.appendChild(tr);
   }
